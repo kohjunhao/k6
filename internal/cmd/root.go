@@ -300,7 +300,7 @@ func rootCmdPersistentFlagSet(gs *state.GlobalState) *pflag.FlagSet {
 
 	flags.StringVar(&gs.Flags.LogOutput, "log-output", gs.Flags.LogOutput,
 		"change the output for k6 logs, possible values are: "+
-			"'stderr', 'stdout', 'none', 'loki[=host:port]', 'file[=./path.fileformat]'")
+			"'stderr', 'stdout', 'none', 'loki[=host:port]', 'otel[=URL,header.NAME=value,level=info]', 'file[=./path.fileformat]'")
 	flags.Lookup("log-output").DefValue = gs.DefaultFlags.LogOutput
 
 	flags.StringVar(&gs.Flags.LogFormat, "log-format", gs.Flags.LogFormat, "log output format")
@@ -371,6 +371,12 @@ func (c *rootCommand) setupLoggers(stop <-chan struct{}) error {
 		c.globalState.Logger.SetOutput(c.globalState.Stdout)
 	case line == "none":
 		c.globalState.Logger.SetOutput(io.Discard)
+	case line == "otel" || strings.HasPrefix(line, "otel="):
+		c.loggerIsRemote = true
+		hook, err = log.OtelFromConfigLine(c.globalState.FallbackLogger, line)
+		if err != nil {
+			return err
+		}
 	case strings.HasPrefix(line, "loki"):
 		c.loggerIsRemote = true
 		hook, err = log.LokiFromConfigLine(c.globalState.FallbackLogger, line)
